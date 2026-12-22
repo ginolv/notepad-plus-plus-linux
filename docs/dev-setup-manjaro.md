@@ -24,7 +24,7 @@ The script will:
 If you prefer not to run the helper script:
 
 ```bash
-sudo pacman -S --needed base-devel cmake ninja gcc pkgconf qt6-base qt6-tools
+sudo pacman -S --needed base-devel cmake ninja gcc pkgconf qt6-base qt6-tools qt6-5compat
 cmake --preset debug
 cmake --build --preset debug -- -j"$(nproc)"
 ctest --preset debug --output-on-failure

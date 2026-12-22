@@ -37,6 +37,8 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFileSystemModel>
+#include <QColorDialog>
+#include <QContextMenuEvent>
 #include <QFormLayout>
 #include <QGuiApplication>
 #include <QHeaderView>
@@ -53,6 +55,7 @@
 #include <QListWidget>
 #include <QMainWindow>
 #include <QMenu>
+#include <QTabBar>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -68,6 +71,7 @@
 #include <QTabWidget>
 #include <QTextEdit>
 #include <QTimer>
+#include <QToolButton>
 #include <QTreeView>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -179,6 +183,100 @@ QString EolModeLabel(int eolMode) {
     }
 }
 
+// Languages offered in the Language menu beyond the core curated set.
+// "lexer" must match a Lexilla lexer module name (lexilla/lexers/Lex*.cxx).
+struct LanguageEntry {
+    const char *lexer;
+    const char *label;
+    const char *extension;
+    int keywordListIndex;
+    const char *keywords;
+};
+
+const std::vector<LanguageEntry> &AdditionalLanguages() {
+    static const std::vector<LanguageEntry> kLanguages = {
+        {"ada", "Ada", ".adb", 0,
+         "abort abs abstract accept access aliased all and array at begin body case constant declare delay delta digits do else elsif end entry exception exit for function generic goto if in interface is limited loop mod new not null of or others out overriding package pragma private procedure protected raise range record rem renames requeue return reverse select separate some subtype synchronized tagged task terminate then type until use when while with xor"},
+        {"asm", "Assembly", ".asm", 0,
+         "mov push pop call ret jmp je jne jz jnz jg jge jl jle cmp add sub mul div and or xor not shl shr lea nop int syscall enter leave test xchg inc dec neg section global extern db dw dd dq resb resw resd resq equ times org bits byte word dword qword"},
+        {"asciidoc", "AsciiDoc", ".adoc", 0, nullptr},
+        {"au3", "AutoIt", ".au3", 0,
+         "and byref case caselse continueloop dim do else elseif endfunc endif endselect endswitch endwith exit exitloop exitcontinue false for func global if in local next not or return select static step switch then to true until wend while with"},
+        {"batch", "Batch", ".bat", 0,
+         "echo for goto if pause call set shift cd dir copy del move ren type exit setlocal endlocal errorlevel exist not defined equ neq lss leq gtr geq"},
+        {"cmake", "CMake", ".cmake", 0,
+         "add_executable add_library add_subdirectory set if else elseif endif foreach endforeach while endwhile function endfunction macro endmacro include project target_link_libraries target_include_directories target_compile_definitions target_compile_options target_sources message option install find_package find_library find_path find_file string list file math break return unset get_filename_component execute_process cmake_minimum_required"},
+        {"coffeescript", "CoffeeScript", ".coffee", 0,
+         "and break by catch class continue else extends false finally for if in instanceof isnt loop new no not null of off on or return super then this throw true try typeof undefined unless until when while yes"},
+        {"css", "CSS", ".css", 0, nullptr},
+        {"d", "D", ".d", 0,
+         "abstract alias align asm assert auto break case cast catch class const continue debug default delegate delete deprecated do else enum export extern false final finally foreach foreach_reverse function goto if immutable import in inout interface invariant is lazy macro mixin module new nothrow out override package pragma private protected public pure ref return scope shared static struct super switch synchronized template this throw true try typeid typeof union unittest version void volatile while with"},
+        {"dart", "Dart", ".dart", 0,
+         "abstract as assert async await break case catch class const continue covariant default deferred do dynamic else enum export extends extension external factory false final finally for get if implements import in interface is late library mixin new null on operator part required rethrow return set show static super switch sync this throw true try typedef var void while with yield"},
+        {"diff", "Diff/Patch", ".diff", 0, nullptr},
+        {"erlang", "Erlang", ".erl", 0, nullptr},
+        {"f77", "Fortran (fixed form)", ".f", 0,
+         "assignment backspace block blockdata call character close common complex contains continue cycle data deallocate dimension direct do double else end enddo endfile endif endinterface endmodule endprogram endselect endsubroutine endtype endwhere entry equivalence exit external format function go goto if implicit include inout integer intent interface intrinsic logical module namelist none nullify open operator optional out parameter pause pointer position print private program public pure read real recursive result return rewind save select sequence stop subroutine then to type unformatted use where while write"},
+        {"fortran", "Fortran (free form)", ".f90", 0,
+         "abstract allocatable allocate assign assignment associate block case character class close common complex concurrent contains continue critical cycle data deallocate deferred dimension do dowhile double dble else elseif elsewhere end enddo endfile endif endinterface endmodule endsubmodule endtype endwhile entry equivalence error exit extends external final flush for formatted form function generic go goto if implicit import include inout integer intent interface intrinsic kind len logical module move_alloc namelist nature none nullify only open operator optional out parameter pointer position print private procedure program public pure read real recursive result return rewind save select selectcase selecttype sequence sequential stop submodule subroutine then to type unformatted use where while write"},
+        {"gdscript", "GDScript", ".gd", 0,
+         "if elif else for while match break continue pass return class class_name extends is in as self super signal func static const enum var breakpoint yield assert preload await and or not void"},
+        {"haskell", "Haskell", ".hs", 0,
+         "case class data default deriving do else foreign if import in infix infixl infixr instance let module newtype of then type where"},
+        {"ihex", "Intel HEX", ".hex", 0, nullptr},
+        {"julia", "Julia", ".jl", 0,
+         "break catch const continue do else elseif end export false finally for function global if import immutable in isa let local macro module quote return struct true try type using while where"},
+        {"latex", "LaTeX", ".tex", 0, nullptr},
+        {"lisp", "LISP", ".lisp", 0,
+         "defun defmacro lambda setq let cond if when unless case dolist dotimes loop progn prog1 prog2 catch throw unwind-protect return-from apply mapcar funcall function quote car cdr cons list append push pop eq eql equal not and or t nil format print prin1 princ terpri"},
+        {"lua", "Lua", ".lua", 0,
+         "and break do else elseif end false for function goto if in local nil not or repeat return then true until while"},
+        {"matlab", "MATLAB", ".m", 0,
+         "break case catch classdef continue else elseif end for function global if otherwise parfor persistent return switch try while"},
+        {"nim", "Nim", ".nim", 0,
+         "addr and as asm bind block break case cast concept const continue converter defer discard distinct div do elif else end enum except export finally for from func if import in include interface is isnot iterator let method mixin mod nil not notin object of or out proc ptr raise ref return shl shr static template try tuple type using var when while xor yield"},
+        {"nsis", "NSIS", ".nsi", 0,
+         "section sectionend function functionend var page pageex pagecallbacks uninstpage allowskip cancelbutton details completedir instfiles licensedata licensetext name caption outfile detailprint setcompressor setoutpath setoverwrite initpluginsdir file writeuninstaller createdirectory rename delete rmdir copyfiles reservefile exec execwait execshell call insttype goto messagebox abort return iferrors bringtotop langstring oninit oninstsuccess onselchange onuserabort"},
+        {"objc", "Objective-C", ".mm", 0,
+         "id self super BOOL SEL Class Protocol IMP nil Nil YES NO TRUE FALSE"},
+        {"pascal", "Pascal", ".pas", 0,
+         "and array begin case const div do downto else end file for function goto if in label mod nil not of or packed procedure program record repeat set then to type until uses var while with xor shr shl string integer boolean real char byte word true false implementation interface unit initialization finalization try except finally raise class object constructor destructor property published public protected private virtual override"},
+        {"perl", "Perl", ".pl", 0,
+         "else elsif eq exit for foreach grep if import last local map my next no our package print printf push require return scalar shift sort splice split sub unshift use while chomp chop close die each keys values defined exists delete join length open ord pack pop reverse sprintf substr uc ucfirst lc lcfirst index rindex study"},
+        {"phpscript", "PHP", ".php", 4,
+         "abstract and array as break callable case catch class clone const continue declare default do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new or print private protected public readonly require require_once return static switch throw trait try unset use var while xor yield true false null"},
+        {"powershell", "PowerShell", ".ps1", 0,
+         "begin break catch class continue data define do dynamicparam else elseif end enum exit filter finally for foreach from function hidden if in param process return static switch throw trap try until while workflow"},
+        {"r", "R", ".r", 0,
+         "if else repeat while function for in next break TRUE FALSE NULL Inf NaN NA NA_integer_ NA_real_ NA_character_ NA_complex_ library require attach detach source return invisible"},
+        {"registry", "Registry", ".reg", 0, nullptr},
+        {"ruby", "Ruby", ".rb", 0,
+         "alias and begin break case class def defined do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield attr_accessor attr_reader attr_writer extend include prepend lambda proc require require_relative raise loop puts print new each map select reject times upto downto step"},
+        {"rust", "Rust", ".rs", 0,
+         "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while union"},
+        {"tcl", "TCL", ".tcl", 0,
+         "if else elseif then while for foreach switch break continue proc return set unset append incr expr eval global upvar uplevel catch throw error try finally rename source package namespace coroutine yield"},
+        {"toml", "TOML", ".toml", 0,
+         "true false"},
+        {"verilog", "Verilog", ".v", 0,
+         "always and assign begin buf bufif0 bufif1 case casex casez deassign default defparam disable edge else end endcase endfunction endmodule endprimitive endspecify endtable endtask event for force forever fork function highz0 highz1 if ifnone initial inout input instance integer join large macromodule medium module nand negedge nmos nor not notif0 notif1 or output parameter pmos posedge primitive pull0 pull1 pulldown pullup rcmos real realtime reg release repeat rnmos rpmos rtran rtranif0 rtranif1 scalared signed small specify specparam strong0 strong1 supply0 supply1 table task time tran tranif0 tranif1 tri tri0 tri1 triand trior trireg unsigned vectored wait wand weak0 weak1 while wire wor xnor xor"},
+        {"vhdl", "VHDL", ".vhd", 0,
+         "abs access after alias all and architecture array assert attribute begin block body buffer bus case component configuration constant disconnect downto else elsif end entity exit file for function generate generic group guarded if impure in inertial inout is label library linkage literal loop map mod nand new next nor not null of on open or others out package port postponed procedure process pure range record register reject rem report return rol ror select severity shared signal sla sll sra srl subtype then to transport type unaffected units until use variable wait when while with xnor xor"},
+        {"zig", "Zig", ".zig", 0,
+         "align and anyframe asm async await break callconv catch comptime const continue defer else enum errdefer error export extern fn for if inline noalias nosuspend null or orelse opaque packed pub resume return struct suspend switch test threadlocal try union unreachable usingnamespace var volatile while true false undefined"},
+    };
+    return kLanguages;
+}
+
+const LanguageEntry *FindAdditionalLanguage(const std::string &lexerName) {
+    for (const LanguageEntry &entry : AdditionalLanguages()) {
+        if (lexerName == entry.lexer) {
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
 QString LanguageLabelFromLexer(const std::string &lexerName) {
     if (lexerName.empty() || lexerName == "null") {
         return QStringLiteral("Plain Text");
@@ -203,6 +301,9 @@ QString LanguageLabelFromLexer(const std::string &lexerName) {
     }
     if (lexerName == "sql") {
         return QStringLiteral("SQL");
+    }
+    if (const LanguageEntry *entry = FindAdditionalLanguage(lexerName)) {
+        return QString::fromLatin1(entry->label);
     }
     return QString::fromStdString(lexerName);
 }
@@ -985,6 +1086,9 @@ std::string PreferredExtensionForLexer(const std::string &lexerName) {
     if (lexerName == "sql") {
         return ".sql";
     }
+    if (const LanguageEntry *entry = FindAdditionalLanguage(lexerName)) {
+        return entry->extension;
+    }
     return ".txt";
 }
 
@@ -1009,6 +1113,9 @@ std::string LanguageActionIdForLexer(const std::string &lexerName) {
     }
     if (lexerName == "sql") {
         return "language.set.sql";
+    }
+    if (FindAdditionalLanguage(lexerName) != nullptr) {
+        return "language.set." + lexerName;
     }
     return "language.set.plain";
 }
@@ -1525,6 +1632,35 @@ void MainWindow::closeEvent(QCloseEvent *event) {
 }
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
+    if (event != nullptr && event->type() == QEvent::ContextMenu) {
+        ScintillaEditBase *editor = qobject_cast<ScintillaEditBase *>(watched);
+        if (editor == nullptr) {
+            for (const auto &[owner, state] : _editorStates) {
+                if (owner->viewport() == watched) {
+                    editor = owner;
+                    break;
+                }
+            }
+        }
+        if (editor != nullptr && editor != _minimapEditor) {
+            auto *contextEvent = static_cast<QContextMenuEvent *>(event);
+            const QPoint viewPos = contextEvent->pos();
+            const sptr_t clickPos = editor->send(SCI_POSITIONFROMPOINT, viewPos.x(), viewPos.y());
+            if (clickPos >= 0) {
+                const sptr_t selectionStart = editor->send(SCI_GETSELECTIONSTART);
+                const sptr_t selectionEnd = editor->send(SCI_GETSELECTIONEND);
+                const bool clickInSelection =
+                    selectionEnd > selectionStart &&
+                    clickPos >= selectionStart && clickPos <= selectionEnd;
+                if (!clickInSelection) {
+                    editor->send(SCI_GOTOPOS, clickPos);
+                }
+            }
+            ShowEditorContextMenu(editor, contextEvent->globalPos());
+            event->accept();
+            return true;
+        }
+    }
     if (watched == _minimapEditor && event != nullptr) {
         const bool isMousePress = event->type() == QEvent::MouseButtonPress;
         const bool isMouseDrag = event->type() == QEvent::MouseMove;
@@ -1660,6 +1796,10 @@ void MainWindow::BuildMenus() {
     languageMenu->addAction(_actionsById.at("language.set.bash"));
     languageMenu->addAction(_actionsById.at("language.set.yaml"));
     languageMenu->addAction(_actionsById.at("language.set.sql"));
+    QMenu *moreLanguagesMenu = languageMenu->addMenu(tr("More Languages"));
+    for (const LanguageEntry &entry : AdditionalLanguages()) {
+        moreLanguagesMenu->addAction(_actionsById.at(std::string("language.set.") + entry.lexer));
+    }
     languageMenu->addSeparator();
     languageMenu->addAction(_actionsById.at("language.lsp.start"));
     languageMenu->addAction(_actionsById.at("language.lsp.stop"));
@@ -1701,6 +1841,12 @@ void MainWindow::BuildMenus() {
     layoutPresetMenu->addAction(_actionsById.at("view.layout.writing"));
     layoutPresetMenu->addAction(_actionsById.at("view.layout.debugging"));
     viewMenu->addAction(_actionsById.at("view.fileBrowser.toggle"));
+    QMenu *tokenHighlightMenu = viewMenu->addMenu(tr("Token Highlights"));
+    tokenHighlightMenu->addAction(_actionsById.at("edit.styleAllOccurrencesOfToken"));
+    tokenHighlightMenu->addAction(_actionsById.at("edit.clearTokenHighlight"));
+    tokenHighlightMenu->addAction(_actionsById.at("edit.clearAllTokenHighlights"));
+    viewMenu->addSeparator();
+    viewMenu->addAction(_actionsById.at("view.alwaysOnTop"));
 
     QMenu *sourceControlMenu = menuBar()->addMenu(tr("&Source Control"));
     sourceControlMenu->addAction(_actionsById.at("sourceControl.status"));
@@ -1806,6 +1952,16 @@ void MainWindow::BuildActions() {
     registerAction("edit.multiCursor.selectAllMatches", tr("Select All Matches"), [this]() { OnMultiCursorSelectAllMatches(); });
     registerAction("edit.insertSnippet", tr("Insert Snippet..."), [this]() { OnInsertSnippet(); });
     registerAction("edit.formatDocument", tr("Format Document"), [this]() { OnFormatDocument(); });
+    registerAction(
+        "edit.styleAllOccurrencesOfToken",
+        tr("Style All Occurrences of Token"),
+        [this]() { OnStyleAllOccurrencesOfToken(); });
+    registerAction("edit.clearTokenHighlight", tr("Clear Token Highlight"), [this]() {
+        OnClearTokenHighlight();
+    });
+    registerAction("edit.clearAllTokenHighlights", tr("Clear All Highlights"), [this]() {
+        OnClearAllTokenHighlights();
+    });
     registerAction("edit.preferences", tr("Preferences..."), [this]() { OnPreferences(); });
     registerAction("tools.commandPalette", tr("Command Palette..."), [this]() { OnCommandPalette(); });
     registerAction("tools.runCommand", tr("Run Command..."), [this]() { OnRunCommand(); });
@@ -1839,6 +1995,15 @@ void MainWindow::BuildActions() {
     registerAction("language.set.bash", tr("Bash/Shell"), [this]() { SetCurrentEditorManualLexer("bash"); });
     registerAction("language.set.yaml", tr("YAML"), [this]() { SetCurrentEditorManualLexer("yaml"); });
     registerAction("language.set.sql", tr("SQL"), [this]() { SetCurrentEditorManualLexer("sql"); });
+    for (const LanguageEntry &entry : AdditionalLanguages()) {
+        const std::string actionId = std::string("language.set.") + entry.lexer;
+        const std::string lexer = entry.lexer;
+        registerAction(
+            actionId,
+            tr(entry.label),
+            [this, lexer]() { SetCurrentEditorManualLexer(lexer); });
+        _actionsById.at(actionId)->setCheckable(true);
+    }
     registerAction("language.lsp.start", tr("Start Language Server"), [this]() { OnLspStartSession(); });
     registerAction("language.lsp.stop", tr("Stop Language Server"), [this]() { OnLspStopSession(); });
     registerAction("language.lsp.hover", tr("Hover (Baseline)"), [this]() { OnLspShowHover(); });
@@ -1885,6 +2050,9 @@ void MainWindow::BuildActions() {
     registerAction("view.layout.writing", tr("Writing"), [this]() { OnWorkspacePresetWriting(); });
     registerAction("view.layout.debugging", tr("Debugging"), [this]() { OnWorkspacePresetDebugging(); });
     registerAction("view.fileBrowser.toggle", tr("Show File Browser"), [this]() { OnToggleFileBrowser(); });
+    registerAction("view.alwaysOnTop", tr("Always on Top"), [this](bool checked) {
+        OnToggleAlwaysOnTop(checked);
+    });
     _actionsById.at("view.skin.light")->setCheckable(true);
     _actionsById.at("view.skin.dark")->setCheckable(true);
     _actionsById.at("view.skin.dusk")->setCheckable(true);
@@ -1901,6 +2069,7 @@ void MainWindow::BuildActions() {
     _actionsById.at("view.fold.mode.manual")->setCheckable(true);
     _actionsById.at("view.minimap.toggle")->setCheckable(true);
     _actionsById.at("view.fileBrowser.toggle")->setCheckable(true);
+    _actionsById.at("view.alwaysOnTop")->setCheckable(true);
     _actionsById.at("view.split.none")->setChecked(true);
     _actionsById.at("view.fold.mode.syntax")->setChecked(true);
 
@@ -2008,6 +2177,62 @@ void MainWindow::BuildTabs() {
         CloseTabAt(index);
     });
 
+    QTabBar *tabBar = _tabs->tabBar();
+    tabBar->setContextMenuPolicy(Qt::CustomContextMenu);
+
+    connect(tabBar, &QTabBar::tabBarDoubleClicked, this, [this](int index) {
+        if (index >= 0) {
+            CloseTabAt(index);
+        } else {
+            NewTab();
+        }
+    });
+
+    connect(tabBar, &QTabBar::customContextMenuRequested, this, [this](const QPoint &pos) {
+        QTabBar *bar = _tabs->tabBar();
+        const int index = bar->tabAt(pos);
+
+        const auto closeIndices = [this](const std::vector<int> &indices) {
+            for (auto it = indices.rbegin(); it != indices.rend(); ++it) {
+                if (!CloseTabAt(*it)) {
+                    return;
+                }
+            }
+        };
+
+        QMenu menu(bar);
+        if (index >= 0) {
+            menu.addAction(tr("Close"), bar, [this, index]() { CloseTabAt(index); });
+            menu.addAction(tr("Close Other Tabs"), bar, [this, index, closeIndices]() {
+                std::vector<int> indices;
+                for (int i = 0; i < _tabs->count(); ++i) {
+                    if (i != index) {
+                        indices.push_back(i);
+                    }
+                }
+                closeIndices(indices);
+            });
+            menu.addAction(tr("Close Tabs to the Right"), bar, [this, index, closeIndices]() {
+                std::vector<int> indices;
+                for (int i = index + 1; i < _tabs->count(); ++i) {
+                    indices.push_back(i);
+                }
+                closeIndices(indices);
+            });
+            menu.addSeparator();
+        }
+        menu.addAction(tr("Close All Tabs"), bar, [this, closeIndices]() {
+            std::vector<int> indices;
+            for (int i = 0; i < _tabs->count(); ++i) {
+                indices.push_back(i);
+            }
+            closeIndices(indices);
+        });
+        menu.addSeparator();
+        menu.addAction(tr("New Tab"), bar, [this]() { NewTab(); });
+        menu.exec(bar->mapToGlobal(pos));
+    });
+
     connect(_tabs, &QTabWidget::currentChanged, this, [this](int) {
         SyncAuxiliaryEditorsToCurrentTab();
         UpdateMinimapViewportHighlight();
@@ -2061,6 +2286,19 @@ void MainWindow::BuildFileBrowserDock() {
     dockLayout->setContentsMargins(6, 6, 6, 6);
     dockLayout->setSpacing(6);
 
+    auto *pathRow = new QWidget(dockHost);
+    auto *pathLayout = new QHBoxLayout(pathRow);
+    pathLayout->setContentsMargins(0, 0, 0, 0);
+    pathLayout->setSpacing(4);
+    _fileBrowserPathEdit = new QLineEdit(pathRow);
+    _fileBrowserPathEdit->setPlaceholderText(tr("Directory path (Enter to switch)"));
+    _fileBrowserUpButton = new QToolButton(pathRow);
+    _fileBrowserUpButton->setText(tr("Up"));
+    _fileBrowserUpButton->setToolTip(tr("Go to parent directory"));
+    pathLayout->addWidget(_fileBrowserPathEdit, 1);
+    pathLayout->addWidget(_fileBrowserUpButton);
+    dockLayout->addWidget(pathRow);
+
     auto *filterEdit = new QLineEdit(dockHost);
     filterEdit->setPlaceholderText(tr("Filter (e.g. *.cpp,*.h)"));
     filterEdit->setClearButtonEnabled(true);
@@ -2091,6 +2329,17 @@ void MainWindow::BuildFileBrowserDock() {
 
     connect(filterEdit, &QLineEdit::textChanged, this, [this](const QString &text) {
         ApplyFileBrowserNameFilter(text);
+    });
+    connect(_fileBrowserPathEdit, &QLineEdit::returnPressed, this, [this]() {
+        OnSwitchFileBrowserRootFromPathEdit();
+    });
+    connect(_fileBrowserUpButton, &QToolButton::clicked, this, [this]() {
+        OnGoUpFileBrowserDirectory();
+    });
+    connect(_fileBrowserModel, &QFileSystemModel::rootPathChanged, this, [this](const QString &newPath) {
+        if (_fileBrowserPathEdit) {
+            _fileBrowserPathEdit->setText(newPath);
+        }
     });
     connect(_fileBrowserTree, &QTreeView::doubleClicked, this, [this](const QModelIndex &index) {
         OpenFileFromFileBrowserIndex(index);
@@ -2149,6 +2398,7 @@ ScintillaEditBase *MainWindow::CreateEditor() {
     editor->send(SCI_SETMULTIPASTE, SC_MULTIPASTE_EACH);
     editor->send(SCI_GRABFOCUS);
     editor->installEventFilter(this);
+    editor->viewport()->installEventFilter(this);
 
     connect(editor, &ScintillaEditBase::notifyChange, this, [this, editor]() {
         auto it = _editorStates.find(editor);
@@ -2506,6 +2756,7 @@ bool MainWindow::CloseTabAt(int index) {
     }
     _tabs->removeTab(index);
     _editorStates.erase(editor);
+    _tokenHighlightStores.erase(editor);
     editor->deleteLater();
 
     if (_tabs->count() == 0 && !_closingApplication) {
@@ -4067,6 +4318,325 @@ void MainWindow::RefreshFileBrowserRoot(const QString &preferredRoot) {
     _fileBrowserTree->setRootIndex(rootIndex);
 }
 
+void MainWindow::OnSwitchFileBrowserRootFromPathEdit() {
+    if (!_fileBrowserModel || !_fileBrowserPathEdit) {
+        return;
+    }
+    const QString requested = QDir::fromNativeSeparators(_fileBrowserPathEdit->text().trimmed());
+    if (requested.isEmpty()) {
+        return;
+    }
+    QString expanded = requested;
+    if (expanded == QStringLiteral("~")) {
+        expanded = QDir::homePath();
+    } else if (expanded.startsWith(QStringLiteral("~/"))) {
+        expanded = QDir::homePath() + expanded.mid(1);
+    }
+    const QString absolute = QDir::cleanPath(expanded);
+    const QFileInfo info(absolute);
+    if (!info.exists() || !info.isDir()) {
+        QMessageBox::warning(
+            this, tr("File Browser"), tr("Directory does not exist:\n%1").arg(absolute));
+        _fileBrowserPathEdit->setText(_fileBrowserModel->rootPath());
+        return;
+    }
+    RefreshFileBrowserRoot(absolute);
+    if (_fileBrowserDock && !_fileBrowserDock->isVisible()) {
+        _fileBrowserDock->setVisible(true);
+    }
+}
+
+void MainWindow::OnGoUpFileBrowserDirectory() {
+    if (!_fileBrowserModel) {
+        return;
+    }
+    const QString current = _fileBrowserModel->rootPath();
+    if (current.isEmpty()) {
+        return;
+    }
+    QDir dir(current);
+    if (!dir.cdUp()) {
+        return;
+    }
+    RefreshFileBrowserRoot(dir.absolutePath());
+    if (_fileBrowserDock && !_fileBrowserDock->isVisible()) {
+        _fileBrowserDock->setVisible(true);
+    }
+}
+
+void MainWindow::OnToggleAlwaysOnTop(bool checked) {
+    if (QGuiApplication::platformName().trimmed().toLower() == QStringLiteral("wayland")) {
+        statusBar()->showMessage(
+            tr("Always on Top is not supported by the Wayland compositor."), 3000);
+        const auto actionIt = _actionsById.find("view.alwaysOnTop");
+        if (actionIt != _actionsById.end()) {
+            QSignalBlocker blocker(actionIt->second);
+            actionIt->second->setChecked(false);
+        }
+        return;
+    }
+    // Remap the window so the compositor applies the new window flag reliably.
+    const bool wasVisible = isVisible();
+    if (wasVisible) {
+        hide();
+    }
+    setWindowFlag(Qt::WindowStaysOnTopHint, checked);
+    if (wasVisible) {
+        show();
+    }
+    statusBar()->showMessage(
+        checked ? tr("Window stays on top.") : tr("Window stays on top disabled."), 2000);
+}
+
+npp::ui::TokenHighlightStore &MainWindow::TokenHighlightsFor(ScintillaEditBase *editor) {
+    return _tokenHighlightStores[editor];
+}
+
+void MainWindow::ApplyTokenHighlightRule(ScintillaEditBase *editor, const npp::ui::TokenHighlightRule &rule) {
+    if (!editor || rule.textUtf8.empty()) {
+        return;
+    }
+    const std::string text = GetEditorText(editor);
+    const std::vector<std::pair<std::size_t, std::size_t>> ranges =
+        npp::ui::FindAllTokenOccurrences(text, rule.textUtf8, rule.matchCase, rule.wholeWord);
+    editor->send(SCI_SETINDICATORCURRENT, static_cast<uptr_t>(rule.indicatorIndex));
+    editor->send(SCI_INDICSETSTYLE, static_cast<uptr_t>(rule.indicatorIndex), INDIC_ROUNDBOX);
+    editor->send(
+        SCI_INDICSETFORE, static_cast<uptr_t>(rule.indicatorIndex), static_cast<uptr_t>(rule.colorBgra));
+    editor->send(SCI_INDICSETALPHA, static_cast<uptr_t>(rule.indicatorIndex), 100);
+    for (const auto &[start, end] : ranges) {
+        editor->send(
+            SCI_INDICATORFILLRANGE,
+            static_cast<uptr_t>(start),
+            static_cast<sptr_t>(end - start));
+    }
+}
+
+void MainWindow::RemoveTokenHighlightRule(ScintillaEditBase *editor, std::uint64_t ruleId) {
+    if (!editor) {
+        return;
+    }
+    npp::ui::TokenHighlightStore &store = TokenHighlightsFor(editor);
+    const npp::ui::TokenHighlightRule *rule = store.FindRule(ruleId);
+    if (rule == nullptr) {
+        return;
+    }
+    const int slot = rule->indicatorIndex;
+    if (!store.RemoveRule(ruleId)) {
+        return;
+    }
+    editor->send(SCI_SETINDICATORCURRENT, static_cast<uptr_t>(slot));
+    editor->send(SCI_INDICATORCLEARRANGE, 0, editor->send(SCI_GETTEXTLENGTH));
+}
+
+void MainWindow::UpdateTokenHighlightColor(
+    ScintillaEditBase *editor,
+    std::uint64_t ruleId,
+    std::uint32_t colorBgra) {
+    if (!editor) {
+        return;
+    }
+    npp::ui::TokenHighlightStore &store = TokenHighlightsFor(editor);
+    const npp::ui::TokenHighlightRule *rule = store.FindRule(ruleId);
+    if (rule == nullptr || !store.UpdateRuleColor(ruleId, colorBgra)) {
+        return;
+    }
+    editor->send(
+        SCI_INDICSETFORE,
+        static_cast<uptr_t>(rule->indicatorIndex),
+        static_cast<uptr_t>(colorBgra));
+}
+
+void MainWindow::ClearAllTokenHighlights(ScintillaEditBase *editor) {
+    if (!editor) {
+        return;
+    }
+    npp::ui::TokenHighlightStore &store = TokenHighlightsFor(editor);
+    if (store.Empty()) {
+        return;
+    }
+    store.Clear();
+    const sptr_t textLength = editor->send(SCI_GETTEXTLENGTH);
+    for (int slot = npp::ui::kFirstTokenHighlightIndicator; slot <= npp::ui::kLastTokenHighlightIndicator; ++slot) {
+        editor->send(SCI_SETINDICATORCURRENT, static_cast<uptr_t>(slot));
+        editor->send(SCI_INDICATORCLEARRANGE, 0, textLength);
+    }
+}
+
+void MainWindow::ReapplyTokenHighlights(ScintillaEditBase *editor) {
+    if (!editor) {
+        return;
+    }
+    const auto it = _tokenHighlightStores.find(editor);
+    if (it == _tokenHighlightStores.end() || it->second.Empty()) {
+        return;
+    }
+    for (const npp::ui::TokenHighlightRule &rule : it->second.Rules()) {
+        ApplyTokenHighlightRule(editor, rule);
+    }
+}
+
+std::string MainWindow::TokenAtCaretOrSelection(ScintillaEditBase *editor) const {
+    if (!editor) {
+        return {};
+    }
+    const sptr_t selectionStart = editor->send(SCI_GETSELECTIONSTART);
+    const sptr_t selectionEnd = editor->send(SCI_GETSELECTIONEND);
+    const sptr_t caret = editor->send(SCI_GETCURRENTPOS);
+    const sptr_t rangeStart = selectionEnd > selectionStart ? selectionStart
+                                                            : editor->send(SCI_WORDSTARTPOSITION, caret, 1);
+    const sptr_t rangeEnd = selectionEnd > selectionStart ? selectionEnd
+                                                          : editor->send(SCI_WORDENDPOSITION, caret, 1);
+    if (rangeStart < 0 || rangeEnd <= rangeStart) {
+        return {};
+    }
+    const std::string text = GetEditorText(editor);
+    if (static_cast<std::size_t>(rangeEnd) > text.size()) {
+        return {};
+    }
+    return text.substr(
+        static_cast<std::size_t>(rangeStart), static_cast<std::size_t>(rangeEnd - rangeStart));
+}
+
+void MainWindow::OnStyleAllOccurrencesOfToken() {
+    ScintillaEditBase *editor = CurrentEditor();
+    if (!editor) {
+        return;
+    }
+    const std::string token = TokenAtCaretOrSelection(editor);
+    if (token.empty()) {
+        return;
+    }
+
+    npp::ui::TokenHighlightStore &store = TokenHighlightsFor(editor);
+    const std::uint32_t color = npp::ui::RandomTokenHighlightColorBgra();
+    if (const npp::ui::TokenHighlightRule *existing = store.FindRuleByText(token)) {
+        UpdateTokenHighlightColor(editor, existing->id, color);
+        return;
+    }
+
+    const npp::ui::TokenHighlightAddResult added = store.AddRule(token, true, true, color);
+    if (added.evicted) {
+        editor->send(
+            SCI_SETINDICATORCURRENT, static_cast<uptr_t>(added.evictedRule.indicatorIndex));
+        editor->send(SCI_INDICATORCLEARRANGE, 0, editor->send(SCI_GETTEXTLENGTH));
+    }
+    if (const npp::ui::TokenHighlightRule *rule = store.FindRule(added.id)) {
+        ApplyTokenHighlightRule(editor, *rule);
+    }
+}
+
+void MainWindow::OnClearTokenHighlight() {
+    ScintillaEditBase *editor = CurrentEditor();
+    if (!editor) {
+        return;
+    }
+    const std::string token = TokenAtCaretOrSelection(editor);
+    if (token.empty()) {
+        return;
+    }
+    npp::ui::TokenHighlightStore &store = TokenHighlightsFor(editor);
+    const npp::ui::TokenHighlightRule *rule = store.FindRuleByText(token);
+    if (rule != nullptr) {
+        RemoveTokenHighlightRule(editor, rule->id);
+    }
+}
+
+void MainWindow::OnClearAllTokenHighlights() {
+    ClearAllTokenHighlights(CurrentEditor());
+}
+
+void MainWindow::ShowEditorContextMenu(ScintillaEditBase *editor, const QPoint &globalPos) {
+    if (!editor) {
+        return;
+    }
+
+    QMenu menu(editor);
+    const std::string token = TokenAtCaretOrSelection(editor);
+
+    const bool writable = editor->send(SCI_GETREADONLY) == 0;
+    const bool hasSelection = editor->send(SCI_GETSELECTIONEMPTY) == 0;
+    QAction *undoAction = menu.addAction(tr("Undo"));
+    undoAction->setEnabled(writable && editor->send(SCI_CANUNDO) != 0);
+    connect(undoAction, &QAction::triggered, editor, [editor]() { editor->send(SCI_UNDO); });
+    QAction *redoAction = menu.addAction(tr("Redo"));
+    redoAction->setEnabled(writable && editor->send(SCI_CANREDO) != 0);
+    connect(redoAction, &QAction::triggered, editor, [editor]() { editor->send(SCI_REDO); });
+    menu.addSeparator();
+    QAction *cutAction = menu.addAction(tr("Cut"));
+    cutAction->setEnabled(writable && hasSelection);
+    connect(cutAction, &QAction::triggered, editor, [editor]() { editor->send(SCI_CUT); });
+    QAction *copyAction = menu.addAction(tr("Copy"));
+    copyAction->setEnabled(hasSelection);
+    connect(copyAction, &QAction::triggered, editor, [editor]() { editor->send(SCI_COPY); });
+    QAction *pasteAction = menu.addAction(tr("Paste"));
+    pasteAction->setEnabled(writable && editor->send(SCI_CANPASTE) != 0);
+    connect(pasteAction, &QAction::triggered, editor, [editor]() { editor->send(SCI_PASTE); });
+    QAction *deleteAction = menu.addAction(tr("Delete"));
+    deleteAction->setEnabled(writable && hasSelection);
+    connect(deleteAction, &QAction::triggered, editor, [editor]() { editor->send(SCI_CLEAR); });
+    menu.addSeparator();
+    QAction *selectAllAction = menu.addAction(tr("Select All"));
+    selectAllAction->setEnabled(editor->send(SCI_GETTEXTLENGTH) > 0);
+    connect(selectAllAction, &QAction::triggered, editor, [editor]() {
+        editor->send(SCI_SELECTALL);
+    });
+    menu.addSeparator();
+
+    QAction *styleAction = menu.addAction(tr("Style All Occurrences of Token"));
+    styleAction->setEnabled(!token.empty());
+    connect(styleAction, &QAction::triggered, this, [this]() { OnStyleAllOccurrencesOfToken(); });
+
+    npp::ui::TokenHighlightStore &store = TokenHighlightsFor(editor);
+    const std::vector<npp::ui::TokenHighlightRule> rules = store.Rules();
+    if (!rules.empty()) {
+        QMenu *unhighlightMenu = menu.addMenu(tr("Unhighlight"));
+        for (const npp::ui::TokenHighlightRule &rule : rules) {
+            QAction *action = unhighlightMenu->addAction(tr("Clear \"%1\"").arg(ToQString(rule.textUtf8)));
+            const std::uint64_t ruleId = rule.id;
+            connect(action, &QAction::triggered, this, [this, editor, ruleId]() {
+                RemoveTokenHighlightRule(editor, ruleId);
+            });
+        }
+        unhighlightMenu->addSeparator();
+        QAction *clearAllAction = unhighlightMenu->addAction(tr("Clear All Highlights"));
+        connect(clearAllAction, &QAction::triggered, this, [this, editor]() {
+            ClearAllTokenHighlights(editor);
+        });
+
+        QMenu *updateMenu = menu.addMenu(tr("Update Highlight Rule"));
+        for (const npp::ui::TokenHighlightRule &rule : rules) {
+            QMenu *ruleMenu = updateMenu->addMenu(tr("\"%1\"").arg(ToQString(rule.textUtf8)));
+            const std::uint64_t ruleId = rule.id;
+            QAction *randomAction = ruleMenu->addAction(tr("Random Color"));
+            connect(randomAction, &QAction::triggered, this, [this, editor, ruleId]() {
+                UpdateTokenHighlightColor(editor, ruleId, npp::ui::RandomTokenHighlightColorBgra());
+            });
+            QAction *chooseAction = ruleMenu->addAction(tr("Choose Color..."));
+            connect(chooseAction, &QAction::triggered, this, [this, editor, ruleId]() {
+                const npp::ui::TokenHighlightRule *current = TokenHighlightsFor(editor).FindRule(ruleId);
+                if (current == nullptr) {
+                    return;
+                }
+                const QColor initial(
+                    static_cast<int>(current->colorBgra & 0xFFu),
+                    static_cast<int>((current->colorBgra >> 8) & 0xFFu),
+                    static_cast<int>((current->colorBgra >> 16) & 0xFFu));
+                const QColor chosen =
+                    QColorDialog::getColor(initial, this, tr("Choose Highlight Color"));
+                if (!chosen.isValid()) {
+                    return;
+                }
+                const std::uint32_t colorBgra = static_cast<std::uint32_t>(
+                    (chosen.blue() << 16) | (chosen.green() << 8) | chosen.red());
+                UpdateTokenHighlightColor(editor, ruleId, colorBgra);
+            });
+        }
+    }
+
+    menu.exec(globalPos);
+}
+
 void MainWindow::OnPreferences() {
     QDialog dialog(this);
     dialog.setWindowTitle(tr("Preferences"));
@@ -4804,7 +5374,14 @@ void MainWindow::OnCommandPalette() {
         return;
     }
 
-    actionIt->second->trigger();
+    QAction *chosen = actionIt->second;
+    if (chosen->isCheckable()) {
+        // activate() flips the checked state and emits triggered(bool);
+        // trigger() would always fire with the unchanged checked value.
+        chosen->activate(QAction::Trigger);
+    } else {
+        chosen->trigger();
+    }
 }
 
 void MainWindow::OnMultiCursorAddCaretAbove() {
@@ -7608,16 +8185,22 @@ void MainWindow::UpdateLanguageActionState() {
         return;
     }
 
-    const std::vector<std::string> languageActionIds = {
-        "language.set.plain",
-        "language.set.markdown",
-        "language.set.html",
-        "language.set.cpp",
-        "language.set.python",
-        "language.set.bash",
-        "language.set.yaml",
-        "language.set.sql",
-    };
+    const std::vector<std::string> languageActionIds = []() {
+        std::vector<std::string> ids = {
+            "language.set.plain",
+            "language.set.markdown",
+            "language.set.html",
+            "language.set.cpp",
+            "language.set.python",
+            "language.set.bash",
+            "language.set.yaml",
+            "language.set.sql",
+        };
+        for (const LanguageEntry &entry : AdditionalLanguages()) {
+            ids.push_back(std::string("language.set.") + entry.lexer);
+        }
+        return ids;
+    }();
     const std::vector<std::string> lspActionIds = {
         "language.lsp.start",
         "language.lsp.stop",
@@ -8123,6 +8706,7 @@ void MainWindow::SetEditorText(ScintillaEditBase *editor, const std::string &tex
     }
 
     editor->sends(SCI_SETTEXT, 0, textUtf8.c_str());
+    ReapplyTokenHighlights(editor);
 }
 
 void MainWindow::SetEditorEolMode(ScintillaEditBase *editor, int eolMode) {
@@ -9060,6 +9644,10 @@ void MainWindow::ApplyLexerByName(ScintillaEditBase *editor, const std::string &
             "select from where join inner outer left right full on group by order having "
             "insert into values update delete create alter drop table view index as and or "
             "not in exists like between null distinct limit offset case when then else end");
+    } else if (const LanguageEntry *entry = FindAdditionalLanguage(lexerName)) {
+        if (entry->keywords != nullptr && entry->keywords[0] != '\0') {
+            editor->sends(SCI_SETKEYWORDS, entry->keywordListIndex, entry->keywords);
+        }
     }
 
     ApplyTheme(editor);

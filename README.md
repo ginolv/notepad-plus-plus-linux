@@ -20,6 +20,35 @@ Linux-native fork and reengineering effort for a first-class Linux Notepad++ exp
   - baseline debug controls and variable/watch panel
 - Current roadmap focus: Streams C-D (`v1.3.x` to `v1.4.x`) in [`TODO.md`](TODO.md) and [`docs/roadmap.md`](docs/roadmap.md).
 
+## Working-tree improvements (post-v1.2.0, unreleased)
+
+Implemented in this tree, covered by tests, and shipping with the next release train:
+
+- **Syntax highlighting expansion**: 38 additional languages (css, ruby, rust, lua, perl, php,
+  batch, powershell, diff, asm, pascal, haskell, tcl, verilog, vhdl, nim, zig, julia, dart, d,
+  fortran/f77, latex, r, nsis, au3, ada, lisp, coffeescript, asciidoc, objc, matlab, ihex,
+  erlang, registry, gdscript, cmake, makefile) with per-language keyword lists, style tables,
+  status-bar labels, save extensions, and Language menu entries. Existing mappings upgraded
+  (`.ksh`, `.xhtml`/`.svg`, `.ino`/`.cs`/`.go`/`.mjs`, `.jsonc`, `.properties`/`.inf`, real
+  `toml` lexer for `.toml`).
+- **Tab interactions**: double-click a tab to close it (respects unsaved-changes prompts),
+  double-click empty tab-bar space to create a new tab, and a tab context menu with Close /
+  Close Other Tabs / Close Tabs to the Right / Close All Tabs / New Tab.
+- **JSON quick formatting**: strict recursive-descent pretty-printer (verbatim strings and
+  numbers, depth limit 512) with automatic fallback to the whitespace normalizer for invalid
+  documents; available via Format Document.
+- **File Browser navigation**: directory path input (Enter to switch, `~` supported) and an
+  Up button for the parent directory, synchronized with the tree root.
+- **Token highlight rules** (Style All Occurrences of Token): highlight every whole-word
+  occurrence of the token under the caret or in the selection with a background color.
+  Colors are generated randomly in a readable lightness band or set explicitly via color
+  picker; rules can be re-colored, cleared individually, or cleared all at once from the
+  editor context menu (Unhighlight / Update Highlight Rule), the View → Token Highlights
+  menu, and the Command Palette (Style All Occurrences of Token / Clear Token Highlight /
+  Clear All Highlights).
+- **Always on Top**: View → Always on Top toggles keeping the main window above others
+  (hint-based; compositors such as Wayland may ignore it).
+
 ## Supported Linux targets
 
 Validated matrix and install paths are maintained for:
@@ -60,8 +89,7 @@ Consumer-friendly local install/uninstall with desktop + MIME integration:
 ## Build from source
 
 ```bash
-cmake --preset release
-cmake --build --preset release -- -j"$(nproc)"
+make release              # or: make debug / make test / make install / make clean
 ctest --preset release --output-on-failure
 sudo cmake --install build/release
 ```

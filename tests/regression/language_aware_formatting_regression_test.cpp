@@ -124,5 +124,96 @@ int main() {
         }
     }
 
+    {
+        const std::string input = "{\"a\":[1,2,{\"b\":true,\"c\":null}],\"d\":\"x\"}";
+        const std::string expected =
+            "{\n"
+            "    \"a\": [\n"
+            "        1,\n"
+            "        2,\n"
+            "        {\n"
+            "            \"b\": true,\n"
+            "            \"c\": null\n"
+            "        }\n"
+            "    ],\n"
+            "    \"d\": \"x\"\n"
+            "}\n";
+
+        const auto result = FormatDocumentLanguageAware(input, "json", 4);
+        if (!result.supported || !result.changed) {
+            std::cerr << "json formatter should pretty-print compact documents\n";
+            return 15;
+        }
+        if (result.formatterName != "Built-in JSON formatter") {
+            std::cerr << "json formatter name mismatch: " << result.formatterName << "\n";
+            return 16;
+        }
+        if (result.formattedTextUtf8 != expected) {
+            std::cerr << "json pretty-print output mismatch\n";
+            return 17;
+        }
+    }
+
+    {
+        const std::string input =
+            "{\n"
+            "    \"e\": {},\n"
+            "    \"f\": []\n"
+            "}\n";
+        const auto result = FormatDocumentLanguageAware(input, "json", 4);
+        if (!result.supported) {
+            std::cerr << "json formatter should support already-formatted documents\n";
+            return 18;
+        }
+        if (result.changed) {
+            std::cerr << "json formatter should be a no-op on formatted documents\n";
+            return 19;
+        }
+    }
+
+    {
+        const std::string input = "{ \"s\": \"a\\\"b{c}[d]\" }\n";
+        const std::string expected =
+            "{\n"
+            "    \"s\": \"a\\\"b{c}[d]\"\n"
+            "}\n";
+        const auto result = FormatDocumentLanguageAware(input, "json", 4);
+        if (!result.supported || !result.changed) {
+            std::cerr << "json formatter should run on strings containing brackets\n";
+            return 20;
+        }
+        if (result.formattedTextUtf8 != expected) {
+            std::cerr << "json string contents must be preserved verbatim\n";
+            return 21;
+        }
+    }
+
+    {
+        const std::string input = "{ \"a\": , }\n";
+        const auto result = FormatDocumentLanguageAware(input, "json", 4);
+        if (!result.supported) {
+            std::cerr << "invalid json should still fall back to whitespace normalizer\n";
+            return 22;
+        }
+        if (result.formatterName != "Built-in JSON whitespace normalizer") {
+            std::cerr << "invalid json should report the whitespace normalizer\n";
+            return 23;
+        }
+    }
+
+    {
+        const std::string input = "{\"n\": -12.5e+3, \"t\": true}";
+        const std::string expected =
+            "{\n"
+            "    \"n\": -12.5e+3,\n"
+            "    \"t\": true\n"
+            "}\n";
+        const auto result = FormatDocumentLanguageAware(input, "json", 4);
+        if (!result.supported || result.formattedTextUtf8 != expected) {
+            std::cerr << "json numbers must be preserved verbatim\n";
+            return 24;
+        }
+    }
+
     return 0;
 }

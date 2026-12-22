@@ -37,42 +37,83 @@ std::string ExtensionLexer(std::string_view pathUtf8) {
     if (pathUtf8.empty()) {
         return {};
     }
-    const std::string extension = AsciiLower(std::filesystem::path(std::string(pathUtf8)).extension().string());
-    if (extension == ".c" || extension == ".cc" || extension == ".cpp" ||
-        extension == ".cxx" || extension == ".h" || extension == ".hpp" ||
-        extension == ".hh" || extension == ".hxx" || extension == ".java") {
-        return "cpp";
+
+    const std::filesystem::path path{std::string(pathUtf8)};
+    const std::string fileName = AsciiLower(path.filename().string());
+    static const std::map<std::string, std::string> kFileNameLexers = {
+        {"cmakelists.txt", "cmake"},
+        {"makefile", "makefile"},
+        {"gnumakefile", "makefile"},
+        {"bsdmakefile", "makefile"},
+    };
+    if (const auto it = kFileNameLexers.find(fileName); it != kFileNameLexers.end()) {
+        return it->second;
     }
-    if (extension == ".py" || extension == ".pyw") {
-        return "python";
+
+    const std::string extension = AsciiLower(path.extension().string());
+    if (extension.empty()) {
+        return {};
     }
-    if (extension == ".js" || extension == ".jsx" || extension == ".ts" || extension == ".tsx") {
-        return "cpp";
-    }
-    if (extension == ".json") {
-        return "json";
-    }
-    if (extension == ".xml" || extension == ".xsd" || extension == ".xsl" ||
-        extension == ".html" || extension == ".htm") {
-        return "xml";
-    }
-    if (extension == ".md" || extension == ".markdown") {
-        return "markdown";
-    }
-    if (extension == ".sh" || extension == ".bash" || extension == ".zsh") {
-        return "bash";
-    }
-    if (extension == ".yaml" || extension == ".yml") {
-        return "yaml";
-    }
-    if (extension == ".sql") {
-        return "sql";
-    }
-    if (extension == ".toml" || extension == ".ini" || extension == ".cfg" || extension == ".conf") {
-        return "props";
-    }
-    if (extension == ".make" || extension == ".mk") {
-        return "makefile";
+
+    // Lexer names must match Lexilla lexer module names (lexilla/lexers/Lex*.cxx).
+    static const std::map<std::string, std::string> kExtensionLexers = {
+        {".c", "cpp"}, {".cc", "cpp"}, {".cpp", "cpp"}, {".cxx", "cpp"},
+        {".h", "cpp"}, {".hpp", "cpp"}, {".hh", "cpp"}, {".hxx", "cpp"},
+        {".ino", "cpp"}, {".java", "cpp"}, {".cs", "cpp"}, {".go", "cpp"},
+        {".js", "cpp"}, {".jsx", "cpp"}, {".ts", "cpp"}, {".tsx", "cpp"}, {".mjs", "cpp"},
+        {".py", "python"}, {".pyw", "python"},
+        {".json", "json"}, {".jsonc", "json"},
+        {".xml", "xml"}, {".xsd", "xml"}, {".xsl", "xml"},
+        {".html", "xml"}, {".htm", "xml"}, {".xhtml", "xml"}, {".svg", "xml"},
+        {".md", "markdown"}, {".markdown", "markdown"},
+        {".sh", "bash"}, {".bash", "bash"}, {".zsh", "bash"}, {".ksh", "bash"},
+        {".yaml", "yaml"}, {".yml", "yaml"},
+        {".sql", "sql"},
+        {".ini", "props"}, {".cfg", "props"}, {".conf", "props"},
+        {".properties", "props"}, {".inf", "props"},
+        {".make", "makefile"}, {".mk", "makefile"},
+        {".toml", "toml"},
+        {".css", "css"}, {".scss", "css"}, {".less", "css"},
+        {".rb", "ruby"}, {".rbw", "ruby"}, {".rake", "ruby"}, {".gemspec", "ruby"}, {".ru", "ruby"},
+        {".rs", "rust"},
+        {".lua", "lua"},
+        {".pl", "perl"}, {".pm", "perl"},
+        {".php", "phpscript"}, {".php3", "phpscript"}, {".php4", "phpscript"},
+        {".php5", "phpscript"}, {".phtml", "phpscript"},
+        {".bat", "batch"}, {".cmd", "batch"},
+        {".ps1", "powershell"}, {".psm1", "powershell"}, {".psd1", "powershell"},
+        {".diff", "diff"}, {".patch", "diff"},
+        {".asm", "asm"}, {".nasm", "asm"},
+        {".pas", "pascal"}, {".dpr", "pascal"},
+        {".hs", "haskell"}, {".lhs", "haskell"},
+        {".tcl", "tcl"},
+        {".v", "verilog"}, {".sv", "verilog"},
+        {".vhd", "vhdl"}, {".vhdl", "vhdl"},
+        {".nim", "nim"},
+        {".zig", "zig"},
+        {".jl", "julia"},
+        {".dart", "dart"},
+        {".d", "d"},
+        {".f", "f77"}, {".for", "f77"}, {".f77", "f77"},
+        {".f90", "fortran"}, {".f95", "fortran"}, {".f03", "fortran"}, {".f08", "fortran"},
+        {".tex", "latex"}, {".ltx", "latex"}, {".sty", "latex"}, {".cls", "latex"},
+        {".dtx", "latex"}, {".ins", "latex"},
+        {".r", "r"},
+        {".nsi", "nsis"}, {".nsh", "nsis"},
+        {".au3", "au3"},
+        {".adb", "ada"}, {".ads", "ada"}, {".ada", "ada"},
+        {".lisp", "lisp"}, {".lsp", "lisp"}, {".cl", "lisp"}, {".el", "lisp"},
+        {".coffee", "coffeescript"},
+        {".adoc", "asciidoc"}, {".asciidoc", "asciidoc"}, {".asc", "asciidoc"},
+        {".mm", "objc"},
+        {".m", "matlab"},
+        {".hex", "ihex"},
+        {".erl", "erlang"}, {".hrl", "erlang"},
+        {".reg", "registry"},
+        {".gd", "gdscript"},
+    };
+    if (const auto it = kExtensionLexers.find(extension); it != kExtensionLexers.end()) {
+        return it->second;
     }
     return {};
 }

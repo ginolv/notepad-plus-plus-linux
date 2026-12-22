@@ -5,6 +5,13 @@
 This fork is Linux-native first.
 Primary reference environment: Arch Linux and derivatives (Manjaro baseline).
 
+Quick build: `./build.sh debug` or `./build.sh release` (configure + compile, prints the
+executable path).
+
+Makefile entry points: `make debug` (default), `make release`, `make test`
+(build debug + ctest), `make install` (build release + `sudo cmake --install`),
+`make clean` (removes `build/debug` and `build/release`).
+
 Distro-specific install/setup guidance is in `docs/install-linux.md`.
 Consumer local install/uninstall flow is in `docs/install-consumer-linux.md`.
 
@@ -13,7 +20,7 @@ Consumer local install/uninstall flow is in `docs/install-consumer-linux.md`.
 1. Install required packages:
 
 ```bash
-sudo pacman -S --needed base-devel cmake ninja gcc pkgconf qt6-base qt6-tools
+sudo pacman -S --needed base-devel cmake ninja gcc pkgconf qt6-base qt6-tools qt6-5compat
 ```
 
 2. Configure:

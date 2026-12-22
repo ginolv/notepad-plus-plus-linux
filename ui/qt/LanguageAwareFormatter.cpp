@@ -270,6 +270,248 @@ std::string NormalizeWhitespaceAndIndent(
     return JoinLines(output, split.hasTrailingNewline || ensureTrailingNewline);
 }
 
+struct JsonWriter {
+    std::string out;
+    int indentWidth = 4;
+    int level = 0;
+
+    void Indent() {
+        out.append(static_cast<size_t>(std::max(0, indentWidth * level)), ' ');
+    }
+    void Newline() {
+        out.push_back('\n');
+        Indent();
+    }
+};
+
+void SkipJsonWhitespace(std::string_view text, size_t &pos) {
+    while (pos < text.size()) {
+        const char ch = text[pos];
+        if (ch != ' ' && ch != '\t' && ch != '\n' && ch != '\r') {
+            break;
+        }
+        ++pos;
+    }
+}
+
+bool ParseJsonString(std::string_view text, size_t &pos, std::string &out) {
+    if (pos >= text.size() || text[pos] != '"') {
+        return false;
+    }
+    out.push_back('"');
+    ++pos;
+    while (pos < text.size()) {
+        const char ch = text[pos];
+        out.push_back(ch);
+        ++pos;
+        if (ch == '\\') {
+            if (pos >= text.size()) {
+                return false;
+            }
+            out.push_back(text[pos]);
+            ++pos;
+            continue;
+        }
+        if (ch == '"') {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool IsValidJsonNumberToken(std::string_view token) {
+    size_t index = 0;
+    if (index < token.size() && token[index] == '-') {
+        ++index;
+    }
+    size_t integerDigits = 0;
+    while (index < token.size() && std::isdigit(static_cast<unsigned char>(token[index])) != 0) {
+        ++index;
+        ++integerDigits;
+    }
+    if (integerDigits == 0) {
+        return false;
+    }
+    if (index < token.size() && token[index] == '.') {
+        ++index;
+        size_t fractionDigits = 0;
+        while (index < token.size() && std::isdigit(static_cast<unsigned char>(token[index])) != 0) {
+            ++index;
+            ++fractionDigits;
+        }
+        if (fractionDigits == 0) {
+            return false;
+        }
+    }
+    if (index < token.size() && (token[index] == 'e' || token[index] == 'E')) {
+        ++index;
+        if (index < token.size() && (token[index] == '+' || token[index] == '-')) {
+            ++index;
+        }
+        size_t exponentDigits = 0;
+        while (index < token.size() && std::isdigit(static_cast<unsigned char>(token[index])) != 0) {
+            ++index;
+            ++exponentDigits;
+        }
+        if (exponentDigits == 0) {
+            return false;
+        }
+    }
+    return index == token.size();
+}
+
+bool ParseJsonValue(std::string_view text, size_t &pos, JsonWriter &writer, int depth);
+
+bool ParseJsonObject(std::string_view text, size_t &pos, JsonWriter &writer, int depth) {
+    ++writer.level;
+    writer.out.push_back('{');
+    ++pos;
+    SkipJsonWhitespace(text, pos);
+    if (pos >= text.size()) {
+        return false;
+    }
+    if (text[pos] == '}') {
+        ++pos;
+        --writer.level;
+        writer.out.push_back('}');
+        return true;
+    }
+    while (true) {
+        writer.Newline();
+        SkipJsonWhitespace(text, pos);
+        std::string key;
+        if (!ParseJsonString(text, pos, key)) {
+            return false;
+        }
+        writer.out += key;
+        SkipJsonWhitespace(text, pos);
+        if (pos >= text.size() || text[pos] != ':') {
+            return false;
+        }
+        ++pos;
+        writer.out += ": ";
+        if (!ParseJsonValue(text, pos, writer, depth + 1)) {
+            return false;
+        }
+        SkipJsonWhitespace(text, pos);
+        if (pos >= text.size()) {
+            return false;
+        }
+        if (text[pos] == ',') {
+            writer.out.push_back(',');
+            ++pos;
+            continue;
+        }
+        if (text[pos] == '}') {
+            ++pos;
+            --writer.level;
+            writer.Newline();
+            writer.out.push_back('}');
+            return true;
+        }
+        return false;
+    }
+}
+
+bool ParseJsonArray(std::string_view text, size_t &pos, JsonWriter &writer, int depth) {
+    ++writer.level;
+    writer.out.push_back('[');
+    ++pos;
+    SkipJsonWhitespace(text, pos);
+    if (pos >= text.size()) {
+        return false;
+    }
+    if (text[pos] == ']') {
+        ++pos;
+        --writer.level;
+        writer.out.push_back(']');
+        return true;
+    }
+    while (true) {
+        writer.Newline();
+        if (!ParseJsonValue(text, pos, writer, depth + 1)) {
+            return false;
+        }
+        SkipJsonWhitespace(text, pos);
+        if (pos >= text.size()) {
+            return false;
+        }
+        if (text[pos] == ',') {
+            writer.out.push_back(',');
+            ++pos;
+            continue;
+        }
+        if (text[pos] == ']') {
+            ++pos;
+            --writer.level;
+            writer.Newline();
+            writer.out.push_back(']');
+            return true;
+        }
+        return false;
+    }
+}
+
+bool ParseJsonValue(std::string_view text, size_t &pos, JsonWriter &writer, int depth) {
+    if (depth > 512) {
+        return false;
+    }
+    SkipJsonWhitespace(text, pos);
+    if (pos >= text.size()) {
+        return false;
+    }
+    const char ch = text[pos];
+    if (ch == '{') {
+        return ParseJsonObject(text, pos, writer, depth);
+    }
+    if (ch == '[') {
+        return ParseJsonArray(text, pos, writer, depth);
+    }
+    if (ch == '"') {
+        std::string token;
+        if (!ParseJsonString(text, pos, token)) {
+            return false;
+        }
+        writer.out += token;
+        return true;
+    }
+
+    const size_t start = pos;
+    while (pos < text.size()) {
+        const unsigned char tokenChar = static_cast<unsigned char>(text[pos]);
+        if (std::isalnum(tokenChar) != 0 || text[pos] == '-' || text[pos] == '+' || text[pos] == '.') {
+            ++pos;
+            continue;
+        }
+        break;
+    }
+    if (pos == start) {
+        return false;
+    }
+    const std::string_view token = text.substr(start, pos - start);
+    if (token == "true" || token == "false" || token == "null" || IsValidJsonNumberToken(token)) {
+        writer.out.append(token);
+        return true;
+    }
+    return false;
+}
+
+bool PrettyPrintJson(std::string_view inputUtf8, int indentWidth, std::string &output) {
+    JsonWriter writer;
+    writer.indentWidth = indentWidth;
+    size_t pos = 0;
+    if (!ParseJsonValue(inputUtf8, pos, writer, 0)) {
+        return false;
+    }
+    SkipJsonWhitespace(inputUtf8, pos);
+    if (pos != inputUtf8.size()) {
+        return false;
+    }
+    output = std::move(writer.out);
+    output.push_back('\n');
+    return true;
+}
+
 }  // namespace
 
 LanguageAwareFormatResult FormatDocumentLanguageAware(
@@ -294,8 +536,14 @@ LanguageAwareFormatResult FormatDocumentLanguageAware(
         result.formattedTextUtf8 = NormalizeWhitespaceAndIndent(inputUtf8, normalizedTabWidth, true, true);
     } else if (lexerName == "json") {
         result.supported = true;
-        result.formatterName = "Built-in JSON whitespace normalizer";
-        result.formattedTextUtf8 = NormalizeWhitespaceAndIndent(inputUtf8, normalizedTabWidth, true, true);
+        std::string jsonOutput;
+        if (PrettyPrintJson(inputUtf8, normalizedTabWidth, jsonOutput)) {
+            result.formatterName = "Built-in JSON formatter";
+            result.formattedTextUtf8 = std::move(jsonOutput);
+        } else {
+            result.formatterName = "Built-in JSON whitespace normalizer";
+            result.formattedTextUtf8 = NormalizeWhitespaceAndIndent(inputUtf8, normalizedTabWidth, true, true);
+        }
     } else if (lexerName == "markdown") {
         result.supported = true;
         result.formatterName = "Built-in Markdown whitespace normalizer";

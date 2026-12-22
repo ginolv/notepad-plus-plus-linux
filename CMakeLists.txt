@@ -200,6 +200,8 @@ if(UNIX AND NOT WIN32 AND NPP_BUILD_QT_SHELL)
             ui/qt/LanguageAwareFormatter.h
             ui/qt/MainWindow.cpp
             ui/qt/MainWindow.h
+            ui/qt/TokenHighlights.cpp
+            ui/qt/TokenHighlights.h
             ui/qt/LspBaselineFeatures.cpp
             ui/qt/LspBaselineFeatures.h
         )
@@ -328,6 +330,17 @@ if(BUILD_TESTING)
     add_test(
         NAME language_aware_formatting_regression_test
         COMMAND language_aware_formatting_regression_test)
+
+    add_executable(
+        token_highlights_regression_test
+        tests/regression/token_highlights_regression_test.cpp
+        ui/qt/TokenHighlights.cpp)
+    target_include_directories(token_highlights_regression_test PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/ui/qt"
+    )
+    add_test(
+        NAME token_highlights_regression_test
+        COMMAND token_highlights_regression_test)
 
     add_executable(
         config_migration_regression_test

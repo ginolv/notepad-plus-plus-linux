@@ -96,5 +96,72 @@ int main() {
         std::cerr << "language detection metrics threshold failed\n";
         return 1;
     }
+
+    struct ExtensionCase {
+        std::string virtualPath;
+        std::string expectedLexer;
+    };
+
+    const std::vector<ExtensionCase> extensionCases = {
+        {"src/main.css", "css"},
+        {"app/models/user.rb", "ruby"},
+        {"src/lib.rs", "rust"},
+        {"scripts/setup.lua", "lua"},
+        {"tools/build.pl", "perl"},
+        {"web/index.php", "phpscript"},
+        {"deploy/install.bat", "batch"},
+        {"ops/config.ps1", "powershell"},
+        {"patches/fix.patch", "diff"},
+        {"asm/boot.asm", "asm"},
+        {"legacy/unit.pas", "pascal"},
+        {"src/Main.hs", "haskell"},
+        {"ui/app.tcl", "tcl"},
+        {"rtl/cpu.v", "verilog"},
+        {"rtl/top.vhd", "vhdl"},
+        {"src/main.nim", "nim"},
+        {"src/main.zig", "zig"},
+        {"src/stats.jl", "julia"},
+        {"app/main.dart", "dart"},
+        {"src/core.d", "d"},
+        {"src/module.f90", "fortran"},
+        {"src/legacy.f", "f77"},
+        {"docs/paper.tex", "latex"},
+        {"stats/analysis.r", "r"},
+        {"installer/setup.nsi", "nsis"},
+        {"tools/automation.au3", "au3"},
+        {"ada/main.adb", "ada"},
+        {"lisp/core.lisp", "lisp"},
+        {"web/app.coffee", "coffeescript"},
+        {"docs/readme.adoc", "asciidoc"},
+        {"config/app.toml", "toml"},
+        {"ios/View.mm", "objc"},
+        {"math/plot.m", "matlab"},
+        {"firmware/flash.hex", "ihex"},
+        {"src/service.erl", "erlang"},
+        {"config/backup.reg", "registry"},
+        {"godot/player.gd", "gdscript"},
+        {"build/CMakeLists.txt", "cmake"},
+        {"build/Makefile", "makefile"},
+        {"src/app.mjs", "cpp"},
+        {"config/settings.ini", "props"},
+        {"config/settings.cfg", "props"},
+    };
+
+    for (const ExtensionCase &entry : extensionCases) {
+        const npp::ui::LanguageDetectionResult result =
+            npp::ui::DetectLanguage(entry.virtualPath, "sample");
+        if (result.lexerName != entry.expectedLexer) {
+            std::cerr << "extension lexer mismatch for " << entry.virtualPath
+                      << ": expected " << entry.expectedLexer
+                      << " got " << result.lexerName << " via " << result.reason << "\n";
+            return 3;
+        }
+        if (result.reason != "extension") {
+            std::cerr << "expected extension-based detection for " << entry.virtualPath
+                      << " got " << result.reason << "\n";
+            return 4;
+        }
+    }
+
     return 0;
 }

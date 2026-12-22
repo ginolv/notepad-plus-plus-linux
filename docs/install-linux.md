@@ -69,7 +69,8 @@ sudo apt-get install -y \
   pkg-config \
   qt6-base-dev \
   qt6-tools-dev \
-  qt6-tools-dev-tools
+  qt6-tools-dev-tools \
+  qt6-5compat-dev
 ```
 
 Then run the common source flow above.
@@ -85,7 +86,8 @@ sudo dnf install -y \
   gcc-c++ \
   pkgconf-pkg-config \
   qt6-qtbase-devel \
-  qt6-qttools-devel
+  qt6-qttools-devel \
+  qt6-qt5compat-devel
 ```
 
 Then run the common source flow above.

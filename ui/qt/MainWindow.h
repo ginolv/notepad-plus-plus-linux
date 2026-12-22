@@ -16,6 +16,7 @@
 #include "LinuxLspClientService.h"
 #include "LinuxPathService.h"
 #include "LinuxProcessService.h"
+#include "TokenHighlights.h"
 
 class QAction;
 class QCloseEvent;
@@ -23,12 +24,14 @@ class QDockWidget;
 class QEvent;
 class QFileSystemModel;
 class QLabel;
+class QLineEdit;
 class QModelIndex;
 class QPoint;
 class QProcess;
 class QSplitter;
 class QTabWidget;
 class QTimer;
+class QToolButton;
 class QTreeView;
 class QWidget;
 class ScintillaEditBase;
@@ -187,6 +190,12 @@ private:
 	void OnToggleFileBrowser();
 	void OnRefreshFileBrowser();
 	void OnOpenFileBrowserRootFromCurrentFile();
+	void OnSwitchFileBrowserRootFromPathEdit();
+	void OnGoUpFileBrowserDirectory();
+	void OnToggleAlwaysOnTop(bool checked);
+	void OnStyleAllOccurrencesOfToken();
+	void OnClearTokenHighlight();
+	void OnClearAllTokenHighlights();
 	void OnGitStatus();
 	void OnGitDiffCurrentFile();
 	void OnGitStageCurrentFile();
@@ -393,6 +402,17 @@ private:
 	void ShowFileBrowserContextMenu(const QPoint &pos);
 	void ApplyFileBrowserNameFilter(const QString &filterText);
 	void RefreshFileBrowserRoot(const QString &preferredRoot = QString());
+	npp::ui::TokenHighlightStore &TokenHighlightsFor(ScintillaEditBase *editor);
+	void ApplyTokenHighlightRule(ScintillaEditBase *editor, const npp::ui::TokenHighlightRule &rule);
+	void RemoveTokenHighlightRule(ScintillaEditBase *editor, std::uint64_t ruleId);
+	void UpdateTokenHighlightColor(
+		ScintillaEditBase *editor,
+		std::uint64_t ruleId,
+		std::uint32_t colorBgra);
+	void ClearAllTokenHighlights(ScintillaEditBase *editor);
+	void ReapplyTokenHighlights(ScintillaEditBase *editor);
+	std::string TokenAtCaretOrSelection(ScintillaEditBase *editor) const;
+	void ShowEditorContextMenu(ScintillaEditBase *editor, const QPoint &globalPos);
 	static QString EncodingLabel(TextEncoding encoding);
 	static std::string ToUtf8(const QString &value);
 	static QString ToQString(const std::string &value);
@@ -421,6 +441,8 @@ private:
 	QDockWidget *_fileBrowserDock = nullptr;
 	QTreeView *_fileBrowserTree = nullptr;
 	QFileSystemModel *_fileBrowserModel = nullptr;
+	QLineEdit *_fileBrowserPathEdit = nullptr;
+	QToolButton *_fileBrowserUpButton = nullptr;
 	QProcess *_debugProcess = nullptr;
 
 	struct ActiveSnippetSession {
@@ -440,6 +462,7 @@ private:
 	std::map<std::string, std::string> _formatterStatusByLanguage;
 	std::map<ScintillaEditBase *, ActiveSnippetSession> _snippetSessions;
 	std::map<ScintillaEditBase *, std::set<int>> _breakpointsByEditor;
+	std::map<ScintillaEditBase *, npp::ui::TokenHighlightStore> _tokenHighlightStores;
 	std::vector<std::string> _debugWatchExpressions;
 	std::map<std::string, QAction *> _actionsById;
 	EditorSettings _editorSettings;
